@@ -10,7 +10,7 @@ import { Sa4TournamentCalendar } from "@/components/sa4-tournament-calendar";
 import { Sa4DelegationStandings } from "@/components/sa4-delegation-standings";
 import { eventSteps, mergeLogoUpdates, mergeCompetitionUpdates, readStep, type EventStep, type EventWorkspace, type LogoUpdates, type SavedStep } from "@/lib/sa4-event";
 
-type EventView = "team" | "logos" | "activities" | "standings" | "calendar";
+type EventView = "team" | "logos" | "activities" | "standings" | "calendar" | "results";
 
 export function Sa4EventWorkspace({ courseId, initialView = "team" }: { courseId?: string; initialView?: EventView }) {
   const [workspace, setWorkspace] = useState<EventWorkspace | null>(null);
@@ -98,29 +98,30 @@ export function Sa4EventWorkspace({ courseId, initialView = "team" }: { courseId
       <p role="status" className="text-xs leading-5 text-slate-600">{dirty || busy ? "La actualización automática espera a que se guarden tus cambios." : liveStatus}</p>
       {!workspace.teacher && <Link onClick={(event) => { if (!canLeave()) event.preventDefault(); }} href="/alumno/2bach/sa4/teoria" className="inline-block min-h-11 py-2.5 text-sm font-bold text-[#164c3a] underline">Teoría, autoevaluación y reflexión individual</Link>}
       <div role="group" aria-label="Vistas del evento" className="flex flex-wrap gap-2">
-        {([['team', 'Trabajo por delegación'], ['logos', 'Concurso de logos'], ['activities', 'Las ocho actividades'], ['standings', 'Clasificación total'], ['calendar', 'Calendario de torneos']] as const).map(([id, title]) => <button type="button" key={id}
+        {([['results', 'Resultados en directo'], ['team', 'Trabajo por delegación'], ['logos', 'Concurso de logos'], ['activities', 'Las ocho actividades'], ['standings', 'Clasificación total'], ['calendar', 'Calendario de torneos']] as const).map(([id, title]) => <button type="button" key={id}
           className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-700 aria-pressed:border-emerald-700 aria-pressed:bg-emerald-50 aria-pressed:text-emerald-900"
           aria-pressed={view === id} onClick={() => change(() => setView(id))}>{title}</button>)}
       </div>
       {!workspace.teacher && !workspace.countryCode && <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Tu cuenta está pendiente de asignar a una delegación. Puedes consultar el evento. Pide al profesor que revise tu equipo para poder editar y votar.</p>}
     </section>
-    {view === "team" && <>
+    {(view === "team" || view === "results") && <>
       <section className="card space-y-4 p-5 sm:p-7">
-        <div className="max-w-lg"><label className="text-sm font-bold" htmlFor="sa4-country">Delegación que estás consultando</label>
+        <div className="max-w-lg"><label className="text-sm font-bold" htmlFor="sa4-country">{view === "results" ? "Torneo que quieres consultar o puntuar" : "Delegación que estás consultando"}</label>
           <select id="sa4-country" className={eventControl} value={country} onChange={(event) => change(() => setCountry(event.target.value))}>
-            {workspace.delegations.map((item) => <option key={item.country_code} value={item.country_code}>{item.country}{item.country_code === workspace.countryCode ? " · Mi equipo" : ""}</option>)}
+            {workspace.delegations.map((item) => <option key={item.country_code} value={item.country_code}>{item.country}{view === "results" ? ` · ${readStep(workspace.steps, item.country_code, "sport", codes).sport || "Deporte por elegir"}` : ""}{item.country_code === workspace.countryCode ? " · Mi equipo" : ""}</option>)}
           </select>
         </div>
-        {team && <p className="text-sm leading-6 text-slate-600">{team.members.join(" · ")}</p>}
-        <p role="status" className="text-sm font-semibold text-[#164c3a]">{dirty ? "Cambios pendientes de guardar en este paso." : "Los pasos guardados están disponibles para todos los integrantes. Actualizad el evento para ver los últimos cambios del equipo."}</p>
-        <nav aria-label="Pasos para crear el evento" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        {view === "results" && <p className="text-sm leading-6 text-slate-600">{workspace.teacher ? "Elige el torneo e introduce el marcador de cada delegación. Puedes registrar y corregir los resultados de todos los torneos." : "Elige el torneo para seguir sus resultados. Tu delegación puede registrar los marcadores del torneo que organiza."} Los marcadores se guardan automáticamente. La clasificación del torneo se recalcula al introducir ambos resultados; los puntos generales se suman cuando termina la competición.</p>}
+        {view === "team" && team && <p className="text-sm leading-6 text-slate-600">{team.members.join(" · ")}</p>}
+        <p role="status" className="text-sm font-semibold text-[#164c3a]">{dirty ? "Cambios pendientes de guardar en este paso." : view === "results" ? "Los resultados guardados se comparten con las demás pantallas cada 8 segundos." : "Los pasos guardados están disponibles para todos los integrantes. Actualizad el evento para ver los últimos cambios del equipo."}</p>
+        {view === "team" && <nav aria-label="Pasos para crear el evento" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {eventSteps.map((item, index) => <button type="button" key={item.id} aria-current={step === item.id ? "step" : undefined}
             onClick={() => change(() => setStep(item.id))} className="min-h-14 rounded-xl border border-slate-200 p-3 text-left text-sm font-bold text-slate-700 aria-[current=step]:border-emerald-700 aria-[current=step]:bg-emerald-50">
             {index + 1}. {item.title}<span className="mt-1 block text-xs font-normal">{workspace.steps.some((row) => row.country_code === country && row.step === item.id) ? "Con datos guardados" : "Pendiente"}</span>
           </button>)}
-        </nav>
+        </nav>}
       </section>
-      {country && <Sa4EventEditor key={`${country}-${step}-${version}`} workspace={workspace} country={country} step={step} onSaved={saved} liveStatus={liveStatus} onDirty={setDirty} onBusy={setBusy}/>}
+      {country && <Sa4EventEditor key={`${country}-${view === "results" ? "results" : step}-${version}`} workspace={workspace} country={country} step={view === "results" ? "results" : step} onSaved={saved} liveStatus={liveStatus} onDirty={setDirty} onBusy={setBusy}/>}
     </>}
     {view === "logos" && <Sa4LogoContest workspace={workspace} onChange={updateWorkspace} onDirty={setDirty} onBusy={setBusy} onLogosUpdated={logosUpdated}/>}
     {view === "calendar" && <Sa4TournamentCalendar workspace={workspace} onOpen={(code, selectedStep) => change(() => { setCountry(code); setStep(selectedStep); setView("team"); })}/>}
