@@ -6,13 +6,15 @@ function load(file,imports={}) {
   return module.exports;
 }
 const mocks={
-  'next/link':{__esModule:true,default:({href,children,...props})=>React.createElement('a',{href,...props},children)},
+  'next/link':{__esModule:true,default:({href,children,prefetch:_prefetch,...props})=>React.createElement('a',{href,...props},children)},
   'next/navigation':{usePathname:()=>'/alumno/sa1',redirect:href=>{throw new Error(`REDIRECT:${href}`);}},
   '@/components/dashboard-header':{DashboardHeader:()=>null},
   '@/components/sa1-layout':{Sa1Layout:({children})=>children},
   '@/components/sa2-layout':{Sa2Layout:({children})=>children},
 };
-for(const [file,name] of [['components/sa1-section-nav.tsx','Sa1SectionNav'],['components/sa2-section-nav.tsx','Sa2SectionNav'],['app/alumno/sa1/page.tsx','default'],['app/alumno/sa2/page.tsx','default']]) {
+// The asynchronous SA2 page and its complete workspace are exercised in check-first-year-sa2.cjs.
+mocks['@/lib/first-year-sa2'] = load('lib/first-year-sa2.ts');
+for(const [file,name] of [['components/sa1-section-nav.tsx','Sa1SectionNav'],['components/sa2-section-nav.tsx','Sa2SectionNav'],['app/alumno/sa1/page.tsx','default']]) {
   const html=renderToStaticMarkup(React.createElement(load(file,mocks)[name]));
   assert.ok(!html.includes('/diario'),'Obsolete diaries must not appear in pupil navigation or cards.');
   assert.ok(!html.includes('Diario de sesiones')&&!html.includes('Diario deportivo'));
