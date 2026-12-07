@@ -27,6 +27,7 @@ const overviewColumns: Record<string, string> = {
   physical_final_reflections: "id,student_id,course_id,course_year,sa_code,status,submitted_at,updated_at",
   personal_training_plans: "id,student_id,course_id,sa_code,status,final_conclusions,future_work,updated_at",
   training_session_logs: "id,student_id,course_id,sa_code,session_number,status,updated_at",
+  first_year_plan_session_logs: "id,student_id,course_id,sa_code,session_number,status,reflection,updated_at",
   physical_test_results: "id,student_id,physical_test_id,period,value,updated_at",
   questionnaire_attempts: "id,student_id,questionnaire_id,status,submitted_at",
   theory_topic_progress: "id,student_id,topic_slug,completed,quiz_score,updated_at",
@@ -42,7 +43,7 @@ export async function loadTeacherActivity(year: 1 | 2, work?: SecondYearWorkView
     if (filters.some((entry) => !entry.values.length)) return [];
     const result: Row[] = [];
     for (let start = 0; ; start += 1000) {
-      const columns = overview ? overviewColumns[table] ?? "*" : "*";
+      const columns = overview ? (year === 1 && table === "personal_training_plans" ? "id,student_id,course_id,sa_code,status,plan_items,final_conclusions,future_work,updated_at" : overviewColumns[table] ?? "*") : "*";
       let query = supabase.from(table).select(columns).order(table === "theory_challenge_topics" ? "slug" : "id").range(start, start + 999);
       for (const entry of filters) query = query.in(entry.key, entry.values);
       const { data, error } = await query;
@@ -59,7 +60,7 @@ export async function loadTeacherActivity(year: 1 | 2, work?: SecondYearWorkView
   const courseIds = courses.map((course) => String(course.id));
   const courseFilter = { key: "course_id", values: courseIds };
   const studentFilter = work?.view === "student" ? { key: "id", values: [work.studentId] } : undefined;
-  const situationFilter = work ? { key: "code", values: ["SA1", "SA2"] } : undefined;
+  const situationFilter = work ? { key: "code", values: year === 1 ? ["SA1"] : ["SA1", "SA2"] } : undefined;
   const [studentRows, situations] = await Promise.all([
     rows("students", courseFilter, false, studentFilter), rows("learning_situations", courseFilter, false, situationFilter),
   ]);
@@ -190,7 +191,7 @@ export async function loadTeacherActivity(year: 1 | 2, work?: SecondYearWorkView
     const phase = questionnaire.assessment_phase === "final" ? "final" : "initial";
     const sa = originalSa && year === 2 && phase === "final" ? "SA2" : originalSa;
     const courseId = work ? str(situationsById.get(questionnaire.learning_situation_id)?.course_id) : undefined;
-    if (sa) expect({ key: `${sa}:questionnaire:${questionnaire.id}`, sa, category: "questionnaires", title: str(questionnaire.title), filters: { questionnaire_id: str(questionnaire.id) }, courseId, phase });
+    if (sa) expect({ key: `${sa}:questionnaire:${questionnaire.id}`, sa, category: "questionnaires", title: str(questionnaire.title), filters: { questionnaire_id: str(questionnaire.id) }, courseId, phase, instrumentCode: str(questionnaire.instrument_code) });
   }
   for (const activity of procedural) {
     if (work && activity.published !== true) continue;

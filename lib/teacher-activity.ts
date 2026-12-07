@@ -12,7 +12,7 @@ export type TeacherSessionEvaluation = { studentId: string; number: number; scor
 export type ExpectedTeacherInstrument = {
   key?: string; sa: string; category: ActivityCategory; title: string;
   filters?: Record<string, string | number>; matchAll?: boolean; group?: string; courseId?: string;
-  phase?: "initial" | "final";
+  phase?: "initial" | "final"; instrumentCode?: string;
   completion?: "reflection"; tracking?: "unavailable";
 };
 export type TeacherActivity = {

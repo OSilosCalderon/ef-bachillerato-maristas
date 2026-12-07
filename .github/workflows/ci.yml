@@ -27,6 +27,8 @@ jobs:
         run: node scripts/check-sa3-habits.cjs
       - name: Check SA4 event
         run: node scripts/check-sa4-event.cjs && node scripts/check-sa4-logo-upload.cjs && node scripts/check-sa4-calendar.cjs && node scripts/check-sa4-formats.cjs
+      - name: Check first-year evaluation notebook
+        run: node scripts/check-first-year-notebook.cjs && node scripts/check-teacher-grades-overview.cjs
       - name: Check final physical reflections
         run: node scripts/check-final-physical-reflection.cjs
       - name: Typecheck

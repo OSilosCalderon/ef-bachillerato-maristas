@@ -5,6 +5,7 @@ import { loadTeacherActivity } from "@/lib/teacher-activity-server";
 import { studentCompletion } from "@/lib/teacher-completion";
 import { summarizeSecondYearWork } from "@/lib/second-year-work";
 import { sessionAssessmentSummary } from "@/lib/teacher-assessment-summary";
+import { summarizeFirstYearWork, type FirstYearNotebookData } from "@/lib/first-year-evaluation";
 import type { AssessmentGradeItem, GradebookData, GradebookStudent, PublishedAssessmentGrade, StudentGradebookData, StudentSessionGrade, TeacherGradesOverviewData } from "@/lib/gradebook";
 
 const studentIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -85,12 +86,12 @@ export async function loadSecondYearStudentWork(studentId: string) {
   };
 }
 
-async function secondYearStudentContext(studentId: string) {
+async function secondYearStudentContext(studentId: string, year: 1 | 2 = 2) {
   await requireRole("teacher");
   if (!studentIdPattern.test(studentId)) return null;
   const supabase = await createClient();
-  const courses = await supabase.from("courses").select("id").eq("bachillerato_year", 2).eq("is_active", true);
-  if (courses.error) throw new Error("No se ha podido cargar el curso de 2º de Bachillerato.");
+  const courses = await supabase.from("courses").select("id").eq("bachillerato_year", year).eq("is_active", true);
+  if (courses.error) throw new Error(`No se ha podido cargar el curso de ${year}º de Bachillerato.`);
   if (!courses.data?.length) return null;
   const result = await supabase.from("students").select("id,profile_id,course_id")
     .eq("id", studentId).in("course_id", courses.data.map((course) => course.id)).eq("active", true).maybeSingle();
@@ -114,8 +115,8 @@ export async function loadSecondYearStudentGradebook(studentId: string): Promise
   };
 }
 
-export async function loadSecondYearSavedPlan(studentId: string) {
-  const context = await secondYearStudentContext(studentId);
+export async function loadSecondYearSavedPlan(studentId: string, year: 1 | 2 = 2) {
+  const context = await secondYearStudentContext(studentId, year);
   if (!context) return null;
   const { supabase, student } = context;
   const [plan, profile] = await Promise.all([
@@ -124,6 +125,34 @@ export async function loadSecondYearSavedPlan(studentId: string) {
   ]);
   if (plan.error || profile.error || !profile.data) throw new Error("No se ha podido cargar el plan personal.");
   if (!plan.data) return null;
-  return { plan: plan.data, student: { name: String(profile.data.display_name), group: String(profile.data.class_group ?? "2º Bachillerato") } };
+  return { plan: plan.data, student: { name: String(profile.data.display_name), group: String(profile.data.class_group ?? `${year}º Bachillerato`) } };
 }
 
+
+
+export async function loadFirstYearNotebook(): Promise<FirstYearNotebookData> {
+  const data = await loadTeacherActivity(1, { view: "overview" });
+  const students = data.students.map(student => ({ ...student, courseId: student.courseId ?? "" }));
+  return { students, items: data.assessmentItems ?? [], grades: data.assessmentGrades ?? [], loadedAt: data.loadedAt,
+    work: Object.fromEntries(students.map(student => [student.id, summarizeFirstYearWork(data, student.id)])) };
+}
+
+export async function loadFirstYearStudentWork(studentId: string) {
+  if (!studentIdPattern.test(studentId)) return null;
+  const data = await loadTeacherActivity(1, { view: "student", studentId });
+  const student = data.students[0];
+  if (!student) return null;
+  return { student, situations: data.situations, items: studentCompletion(data, student.id), sessions: sessionAssessmentSummary(data, student.id, 1) };
+}
+
+export async function loadFirstYearStudentGradebook(studentId: string) {
+  const context = await secondYearStudentContext(studentId, 1);
+  if (!context) return null;
+  const { supabase, student } = context;
+  const [profile, gradebook] = await Promise.all([
+    supabase.from("profiles").select("display_name,class_group").eq("id", student.profile_id).single(),
+    loadGradebookForStudent(supabase, student, 1),
+  ]);
+  if (profile.error || !profile.data) throw new Error("No se ha podido cargar el perfil del alumno.");
+  return { student: { id: String(student.id), courseId: String(student.course_id), name: String(profile.data.display_name), group: String(profile.data.class_group ?? "1º Bachillerato") }, gradebook };
+}

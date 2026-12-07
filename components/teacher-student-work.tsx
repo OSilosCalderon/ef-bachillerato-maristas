@@ -9,19 +9,20 @@ import type { SessionAssessmentSummary } from "@/lib/teacher-assessment-summary"
 import type { TeacherStudent } from "@/lib/teacher-activity";
 import type { CompletionItem } from "@/lib/teacher-completion";
 
-export function TeacherStudentWork({ student, situations, items, sessions }: {
+export function TeacherStudentWork({ student, situations, items, sessions, year = 2 }: {
+  year?: 1 | 2;
   student: TeacherStudent;
   situations: { code: string; title: string }[];
   items: CompletionItem[];
   sessions: SessionAssessmentSummary;
 }) {
-  const studentPath = `/profesor/2bach/notas/${student.id}`;
+  const studentPath = `/profesor/${year}bach/notas/${student.id}`;
   const hasPlan = items.some((item) => item.key === "SA1:plan" && item.records.length > 0);
 
   return <div className="mx-auto max-w-6xl space-y-5 p-5 sm:p-8">
     <header className="card p-5 sm:p-7">
-      <Link href="/profesor/2bach/notas" className="text-sm font-bold text-[#1e6b4f] underline">Volver a Notas de todos</Link>
-      <h1 className="mt-4 text-2xl font-extrabold">Entregas de SA1 y SA2</h1>
+      <Link href={`/profesor/${year}bach/notas`} className="text-sm font-bold text-[#1e6b4f] underline">Volver a Notas de todos</Link>
+      <h1 className="mt-4 text-2xl font-extrabold">Entregas de {year === 1 ? "SA1 · 1.º trimestre" : "SA1 y SA2"}</h1>
       <p className="mt-2 text-sm leading-6 text-slate-600">Abre cada actividad para consultar lo que ha guardado el alumno. Puedes filtrar las que están pendientes o en curso.</p>
       <div className="mt-4 flex flex-wrap gap-3">
         <Link href={studentPath} prefetch={false} className="rounded-xl border border-emerald-300 px-4 py-2 text-sm font-bold text-[#164c3a]">Ver y modificar notas</Link>
