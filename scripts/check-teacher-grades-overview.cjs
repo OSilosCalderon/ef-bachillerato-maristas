@@ -24,13 +24,14 @@ const sessions = [
 const tables = {
   courses: [{ id: c1, bachillerato_year: 1, is_active: true }, { id: c2, bachillerato_year: 2, is_active: true }, { id: oldCourse, bachillerato_year: 2, is_active: false }],
   students: [a, b, first, inactive, old].map((value, i) => ({ id: value, profile_id: `profile-${value}`, course_id: i === 2 ? c1 : i === 4 ? oldCourse : c2, active: i !== 3 })),
-  profiles: [a, b, first, inactive, old].map(value => ({ id: `profile-${value}`, display_name: value === a ? 'Álvaro Prueba' : `Alumno ${value.slice(0, 8)}`, class_group: value === a ? '2ºA' : '2ºB' })),
+  profiles: [a, b, first, inactive, old].map(value => ({ id: `profile-${value}`, display_name: value === a ? 'Álvaro Prueba' : `Alumno ${value.slice(0, 8)}`, class_group: value === first ? '1ºA' : value === a ? '2ºA' : '2ºB' })),
   assessment_grade_items: [{ id: item, course_id: c2, sa_code: 'SA1', item_key: 'personal-plan', title: 'Plan personal', position: 1 }, { id: firstItem, course_id: c1, sa_code: 'SA1', item_key: 'personal-plan', title: 'Plan de primero', position: 1 }],
   student_assessment_grades: [{ id: 'grade-a', student_id: a, item_id: item, score: 0, comment: 'Comentario de A', published_at: date }, { id: 'grade-b', student_id: b, item_id: item, score: 6, comment: 'Comentario privado de B', published_at: date }, { id: 'grade-first', student_id: first, item_id: firstItem, score: 10, comment: 'Primero', published_at: date }],
   learning_situations: [{ id: 'second-sa1', course_id: c2, code: 'SA1', title: 'Punto de partida' }, { id: 'second-sa2', course_id: c2, code: 'SA2', title: 'Entrenar con cabeza' }, { id: 'second-sa3', course_id: c2, code: 'SA3', title: 'Hábitos' }, { id: 'first-sa1', course_id: c1, code: 'SA1', title: 'Salud' }],
   training_session_grade_results: sessions,
   training_session_grades: sessions,
   first_year_plan_session_grades: [{ student_id: first, session_number: 8, teacher_score: '8.5', teacher_comment: 'Sesión de primero', updated_at: date, absent: false }],
+  first_year_plan_session_logs: [{ id: 'first-session', student_id: first, course_id: c1, sa_code: 'SA1', session_number: 8, status: 'completed', reflection: 'Reflexión de primero', updated_at: date }],
   physical_tests: [{ id: 'jump', name: 'Salto', active: true, unit: 'cm' }, { id: 'run', name: 'Carrera', active: true, unit: 's' }, { id: 'old-test', name: 'Prueba archivada', active: false, unit: 's' }],
   physical_test_results: [
     { id: 'initial-a', student_id: a, physical_test_id: 'jump', period: 'september', value: 0, updated_at: date },
@@ -141,6 +142,7 @@ const imports = {
   '@/lib/supabase/server': { createClient: async () => client },
   '@/lib/teacher-completion': completion,
   '@/lib/teacher-assessment-summary': summaries,
+  '@/lib/first-year-evaluation': load('lib/first-year-evaluation.ts', { './gradebook': grades, './teacher-activity': activity, './teacher-completion': completion, './teacher-assessment-summary': summaries, './teacher-session-grading': grading }),
   '@/lib/second-year-work': load('lib/second-year-work.ts', { './teacher-activity': activity, './teacher-completion': completion, './teacher-assessment-summary': summaries }),
 };
 imports['@/lib/teacher-activity-server'] = load('lib/teacher-activity-server.ts', {
@@ -179,6 +181,25 @@ const links = { 'next/link': { __esModule: true, default: ({ href, children, pre
   assert.equal(overview.work[a].finalReflection, 'in_progress');
   assert.ok(!selections.some(query => query.table === 'questionnaire_responses'));
   assert.ok(!JSON.stringify(overview).includes('privad'));
+  const firstOverview = await loaders.loadFirstYearNotebook();
+  assert.deepEqual(Array.from(firstOverview.students, student => student.id), [first], 'The first-year notebook excludes second-year, inactive and old-course pupils.');
+  assert.equal(firstOverview.students[0].group, '1ºA Bachillerato');
+  assert.equal(firstOverview.grades.length, 1);
+  assert.equal(firstOverview.work[first].sessions.points, 1);
+  assert.equal(firstOverview.work[first].sessions.reflections, 1, 'The overview loads the actual first-year daily reflections.');
+  assert.equal(firstOverview.work[first].sessions.mean, 8.5);
+  assert.ok(!selections.some(query => query.table === 'questionnaire_responses'), 'Neither notebook loads psychological response bodies.');
+  const firstWork = await loaders.loadFirstYearStudentWork(first);
+  assert.ok(firstWork.situations.every(sa => sa.code === 'SA1'));
+  assert.ok(JSON.stringify(firstWork).includes('Reflexión de primero'));
+  assert.ok(!JSON.stringify(firstWork).includes('Sensaciones de prueba'));
+  const firstDetail = await loaders.loadFirstYearStudentGradebook(first);
+  assert.equal(firstDetail.gradebook.year, 1);
+  assert.equal(firstDetail.gradebook.grades[0].comment, 'Primero');
+  for (const rejected of [a, b, inactive, old, 'invalid-id', id(100)]) {
+    assert.equal(await loaders.loadFirstYearStudentGradebook(rejected), null);
+    assert.equal(await loaders.loadFirstYearStudentWork(rejected), null);
+  }
   const work = await loaders.loadSecondYearStudentWork(a);
   const workText = JSON.stringify(work);
   for (const value of ['Respuesta propia', 'Conclusión guardada', 'Sensaciones de prueba', 'Comparación propia', 'Propuesta de prueba', 'Prueba archivada']) assert.ok(workText.includes(value), value);
@@ -200,6 +221,13 @@ const links = { 'next/link': { __esModule: true, default: ({ href, children, pre
   const savedPlan = await loaders.loadSecondYearSavedPlan(a);
   assert.ok(planPdfData.savedPlanPdfData(savedPlan.plan, savedPlan.student, 2).sections[2].lines.some(line => line.includes('Sesión 3 - 15 de octubre - Caminar')));
   for (const rejected of [b, first, inactive, old, 'invalid-id']) assert.equal((await pdfFor(rejected)).status, 404);
+  const firstPdfRoute = load('app/profesor/1bach/notas/[id]/plan.pdf/route.ts', { '@/lib/gradebook-server': loaders, '@/lib/personal-plan-pdf': planPdf, '@/lib/saved-plan-pdf': planPdfData });
+  const firstPdfFor = value => firstPdfRoute.GET(undefined, {params: Promise.resolve({ id: value })});
+  const firstPdf = await firstPdfFor(first);
+  assert.equal(firstPdf.status, 200);
+  assert.equal(firstPdf.headers.get('Cache-Control'), 'private, no-store');
+  assert.ok(Buffer.from(await firstPdf.arrayBuffer()).toString('latin1').includes(Buffer.from('Plan de primero').toString('hex')));
+  for (const rejected of [a, b, inactive, old, 'invalid-id']) assert.equal((await firstPdfFor(rejected)).status, 404);
   const detail = await loaders.loadSecondYearStudentGradebook(a);
   assert.equal(detail.student.name, 'Álvaro Prueba');
   assert.equal(detail.gradebook.grades.length, 1);
@@ -216,6 +244,10 @@ const links = { 'next/link': { __esModule: true, default: ({ href, children, pre
   await assert.rejects(() => loaders.loadSecondYearStudentGradebook(a), /FORBIDDEN/);
   await assert.rejects(() => loaders.loadSecondYearStudentWork(a), /FORBIDDEN/);
   await assert.rejects(() => pdfFor(a), /FORBIDDEN/);
+  await assert.rejects(() => loaders.loadFirstYearNotebook(), /FORBIDDEN/);
+  await assert.rejects(() => loaders.loadFirstYearStudentGradebook(first), /FORBIDDEN/);
+  await assert.rejects(() => loaders.loadFirstYearStudentWork(first), /FORBIDDEN/);
+  await assert.rejects(() => firstPdfFor(first), /FORBIDDEN/);
   await assert.rejects(() => actions.publishAssessmentGrade({ studentId: a, itemId: item, score: 8.5, comment: '' }), /FORBIDDEN/);
   await assert.rejects(() => actions.publishAssessmentScores([{ studentId: a, itemId: item, score: 8.5 }]), /FORBIDDEN/);
   assert.equal(queries, beforeDenied, 'Role checks precede database access.');
@@ -244,6 +276,19 @@ const links = { 'next/link': { __esModule: true, default: ({ href, children, pre
   assert.equal(session.absent, false);
   assert.equal(sessions.length, 4);
   assert.equal(sessions[1].teacher_comment, 'Sesión privada de B');
+  invalidations.length = 0;
+  const firstSession = await sessionActions.saveFirstYearSessionEvaluation({ studentId: first, sessionNumber: 8, score: 6.5, comment: 'Corrección de primero', absent: false });
+  assert.equal(firstSession.score, 6.5);
+  assert.ok(invalidations.includes('/profesor/1bach/notas'));
+  assert.ok(invalidations.includes(`/profesor/1bach/notas/${first}`));
+  assert.ok(invalidations.includes('/alumno/calificaciones'));
+  assert.equal((await loaders.loadFirstYearNotebook()).work[first].sessions.mean, 6.5);
+  invalidations.length = 0;
+  const firstUpdatedGrade = await actions.publishAssessmentScores([{ studentId: first, itemId: firstItem, score: 7.5 }]);
+  assert.equal(firstUpdatedGrade.grades[0].comment, 'Primero', 'First-year score edits preserve the existing comment.');
+  assert.ok(invalidations.includes('/profesor/1bach/notas'));
+  assert.ok(invalidations.includes('/alumno/calificaciones'));
+  await assert.rejects(() => sessionActions.saveFirstYearSessionEvaluation({ studentId: a, sessionNumber: 8, score: 6.5, comment: '', absent: false }));
   failureTable = 'student_assessment_grades';
   await assert.rejects(() => actions.publishAssessmentGrade({ studentId: a, itemId: item, score: 2, comment: '' }));
   assert.equal(tables.student_assessment_grades[0].score, 8.5, 'A failed save must not report or display a replacement grade.');
@@ -280,6 +325,11 @@ const links = { 'next/link': { __esModule: true, default: ({ href, children, pre
   const workHtml = renderToStaticMarkup(React.createElement(workUi.TeacherStudentWork, work));
   for (const value of ['Entregas de SA1 y SA2', 'Respuesta propia', 'Conclusión guardada', 'Propuesta de prueba', 'Pendiente', '/plan.pdf']) assert.ok(workHtml.includes(value), value);
   assert.ok(!workHtml.includes('Respuesta privada de B'));
+  const firstWorkHtml = renderToStaticMarkup(React.createElement(workUi.TeacherStudentWork, {...firstWork,year:1}));
+  assert.ok(firstWorkHtml.includes('Entregas de SA1 · 1.º trimestre'));
+  assert.ok(firstWorkHtml.includes(`/profesor/1bach/notas/${first}/plan.pdf`));
+  assert.ok(!firstWorkHtml.includes('/profesor/2bach/notas'));
+  console.log('First-year notebook: real loaders, daily reflection counts, course/role isolation, private PDF and grading revalidation passed.');
   console.log('SA1/SA2 work: distinct submitted instruments, readings, both means, drafts, legacy records, private PDF and linked evidence passed.');
 
   // Exercise the real UI handlers with deterministic hook state, as in the existing refresh checks.

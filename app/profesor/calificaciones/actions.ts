@@ -21,6 +21,9 @@ export async function publishAssessmentGrade(input:{studentId:string;itemId:stri
   if (course.error || !course.data) throw new Error("El curso no está activo.");
   const {data,error}=await supabase.from("student_assessment_grades").upsert({student_id:value.studentId,item_id:value.itemId,teacher_id:teacher.id,score:value.score,comment:value.comment,published_at:new Date().toISOString()},{onConflict:"student_id,item_id"}).select("id,student_id,item_id,score,comment,published_at").single();
   if(error || !data || data.student_id!==value.studentId || data.item_id!==value.itemId) throw new Error("No se ha podido confirmar la publicación. Vuelve a intentarlo.");
+  revalidatePath("/profesor/1bach/notas");
+  revalidatePath(`/profesor/1bach/notas/${value.studentId}`);
+  revalidatePath("/alumno/calificaciones");
   if (course.data.bachillerato_year === 2) {
     revalidatePath("/profesor/2bach/notas");
     revalidatePath(`/profesor/2bach/notas/${value.studentId}`);
@@ -80,6 +83,8 @@ export async function publishAssessmentScores(input: AssessmentScoreChange[]): P
   }
 
   if (grades.length) {
+    revalidatePath("/profesor/1bach/notas");
+    revalidatePath("/profesor/1bach/notas/[id]", "page");
     revalidatePath("/alumno/calificaciones");
     revalidatePath("/profesor/2bach/notas");
     revalidatePath("/profesor/2bach/notas/[id]", "page");

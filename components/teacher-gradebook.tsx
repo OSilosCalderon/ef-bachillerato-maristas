@@ -101,6 +101,7 @@ export function TeacherGradebook({ data, year, initialStudentId, initialSituatio
         <div><h1 className="text-2xl font-extrabold">Publicar calificaciones</h1><p className="mt-2 text-sm text-slate-600">Valora los instrumentos de cada situación y comparte con cada alumno su nota y tu comentario.</p></div>
         <button type="button" onClick={() => router.refresh()} disabled={gridSaving} className="rounded-xl border px-4 py-2 text-sm font-bold disabled:opacity-50">Actualizar calificaciones</button>
       </div>
+      {year === 1 && <Link href="/profesor/1bach/notas" className="mt-4 inline-block min-h-11 rounded-xl border border-emerald-600 px-4 py-3 text-sm font-bold text-[#164c3a]">Notas de todos · 1º y bloques del primer trimestre</Link>}
       <div role="group" aria-label="Vista de calificaciones" className="mt-5 inline-flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1">
         {gradebookViews.filter(({ id }) => year === 2 || id !== "finales").map(({ id, label }) => <button
           key={id} type="button" aria-pressed={view === id} disabled={gridSaving} onClick={() => setView(id)}
