@@ -2,6 +2,8 @@
 
 La SA2 conserva su estado de publicación. La vista docente `/profesor/sa2/estructura` permite revisar los seis pasos aunque esté oculta al alumnado. Esta vista no escribe datos.
 
+La unidad empieza con **«El juego» (Documentos TV)**, antes de la elección de deportes. El botón de visionado abre el enlace de Documaniatv facilitado por el profesor en otra pestaña; después se continúa con la elección de deportes en la misma página. Se incluye la presentación de RTVE como referencia. Esta introducción no añade una entrega, nota ni marca automática de visionado.
+
 1. **Mis deportes.** Siete opciones: Fútbol 7, voleibol, bádminton, tenis de mesa, pádel, baloncesto y atletismo. Elegir uno o dos; guardar y modificar sin crear intentos ni notas.
 2. **Pretest.** Para cada deporte: conocimiento declarativo, conocimiento procedimental y fundamentos técnicos, en ese orden.
 3. **Mi programa.** Espacio por deporte para el futuro programa de entrenamiento.
