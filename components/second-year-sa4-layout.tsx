@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpenCheck, CalendarDays, ClipboardCheck, Home, ListChecks, MapPinned } from "lucide-react";
+import { BookOpenCheck, CalendarDays, ClipboardCheck, Home, ListChecks, MapPinned, Radio } from "lucide-react";
 
 const items = [
   { href: "/alumno/2bach/sa4", label: "Inicio", icon: Home },
+  { href: "/alumno/2bach/sa4/evento", label: "Evento en directo", icon: Radio },
   { href: "/alumno/2bach/sa4/teoria", label: "Teoría y reflexión", icon: BookOpenCheck },
   { href: "/alumno/2bach/sa4/proyecto", label: "Creación del evento", icon: MapPinned },
   { href: "/alumno/2bach/sa4/calendario", label: "Calendario de torneos", icon: CalendarDays },

@@ -31,6 +31,7 @@ export default async function Page() {
           <p className="text-xs font-bold uppercase tracking-[.18em] text-emerald-300">Ocho delegaciones · ocho actividades</p>
           <h2 className="mt-3 max-w-4xl text-2xl font-extrabold sm:text-3xl">Creamos nuestra olimpiada</h2>
           <p className="mt-3 max-w-4xl text-sm leading-7 text-slate-300">Cada país propone el logo y el lema del evento, diseña una actividad deportiva y participa en las pruebas de las demás delegaciones. Prepararéis la organización, el cuadro de juego y la clasificación, y evaluaréis cómo ha funcionado.</p>
+          <Link href="/alumno/2bach/sa4/evento" className="mt-5 inline-flex min-h-11 items-center rounded-xl bg-lime-300 px-5 py-3 text-sm font-extrabold text-slate-950">Abrir evento en directo</Link>
         </section>
 
         <Sa4Delegations courseId={course.id}/>
