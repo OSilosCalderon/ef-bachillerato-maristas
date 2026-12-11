@@ -20,7 +20,11 @@ assert.deepEqual(Array.from(calc(),b=>b.score),[8,7,7],'Theory has four equal co
 assert.ok(calc().every(b=>b.published===null));
 assert.equal(calc(notes.filter(n=>n.item_id!==items[0].id))[0].score,null,'Missing questionnaire grade is not zero or skipped.');
 assert.equal(calc(notes.map(n=>({...n,score:0})),{...work,sessions:{...work.sessions,mean:0}})[0].score,0,'A genuine published zero counts.');
-assert.equal(calc(notes,{...work,sessions:{...work.sessions,graded:6}})[2].score,null,'A missing teacher session is pending.');
+assert.equal(calc(notes,{...work,sessions:{...work.sessions,graded:6}})[2].score,7,'Attitude averages the teacher follow-up mark and existing session mean even before all eight sessions are graded.');
+assert.equal(calc(notes.filter(n=>n.item_id!==items[7].id))[2].score,null,'A missing teacher follow-up mark remains pending.');
+assert.equal(calc(notes,{...work,sessions:{...work.sessions,mean:null,graded:0,absences:0}})[2].score,null,'Without any session mark there is no session mean or attitude average.');
+assert.equal(calc(notes,{...work,sessions:{...work.sessions,mean:0,graded:1,absences:0}})[2].score,3,'A genuine zero session mean contributes its full half.');
+assert.equal(calc(notes,{...work,sessions:{...work.sessions,reflections:0}})[2].score,7,'Reflection counts are evidence, not an extra grade or condition.');
 assert.equal(calc(notes,{...work,sessions:{...work.sessions,graded:0,absences:8,mean:null}})[2].score,null,'All absences do not invent a zero average.');
 assert.ok(calc(notes,work,peer).every(b=>b.score===null));
 const foreign=items.map(x=>({...x,id:'foreign-'+x.id,course_id:'second'}));
@@ -48,7 +52,8 @@ const action=load('app/profesor/1bach/notas/actions.ts',{'@/lib/gradebook-server
  await action.publishFirstYearBlocks('a');assert.equal(writes.length,1);assert.deepEqual(Array.from(writes[0],x=>x.score),[8,7,7]);
  await assert.rejects(()=>action.publishFirstYearBlocks('other'),/activo/);assert.equal(writes.length,1);
  serverData={...data,grades:notes.slice(1)};await assert.rejects(()=>action.publishFirstYearBlocks('a'),/Faltan notas/);assert.equal(writes.length,1);
- serverData={...data,work:{...data.work,a:{...work,sessions:{...work.sessions,graded:6}}}};await assert.rejects(()=>action.publishFirstYearBlocks('a'),/Faltan notas/);
+ serverData={...data,work:{...data.work,a:{...work,sessions:{...work.sessions,graded:6}}}};await action.publishFirstYearBlocks('a');assert.equal(writes.length,2);assert.deepEqual(Array.from(writes[1],x=>x.score),[8,7,7],'Server publication uses the same 50/50 calculation with the available session mean.');
+ serverData={...data,work:{...data.work,a:{...work,sessions:{...work.sessions,mean:null,graded:0}}}};await assert.rejects(()=>action.publishFirstYearBlocks('a'),/Faltan notas/);assert.equal(writes.length,2);
  serverData={...data,items:items.filter(i=>i.item_key!=='term1-theory')};await assert.rejects(()=>action.publishFirstYearBlocks('a'),/Faltan notas/);
- console.log('First-year notebook: equal theory/physical/attitude blocks, genuine zeros, missing grades/sessions, absence handling, own-course marks, strict GOES/BPNES phases, latest reflections, pupil links and server-derived final publication passed.');
+ console.log('First-year notebook: equal theory/physical/attitude blocks, available session means, genuine zeros, missing component grades, absence handling, own-course marks, strict GOES/BPNES phases, latest reflections, pupil links and server-derived final publication passed.');
 })().catch(error=>{console.error(error);process.exitCode=1;});
