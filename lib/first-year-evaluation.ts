@@ -19,7 +19,7 @@ export type FirstYearNotebookData = {
 export const firstYearFinalItems = [
   { key: "term1-theory", title: "Teoría", description: "25 % cuestionarios · 25 % teoría · 25 % plan · 25 % reflexión final" },
   { key: "term1-physical", title: "Trabajo físico", description: "50 % test de septiembre · 50 % test de diciembre" },
-  { key: "term1-attitude", title: "Actitudinal", description: "50 % media docente de sesiones · 50 % reflexión diaria" },
+  { key: "term1-attitude", title: "Actitudinal", description: "50 % seguimiento del plan personal · 50 % media de sesiones del plan" },
 ] as const;
 
 export function summarizeFirstYearWork(data: TeacherActivityData, studentId: string): FirstYearWork {
@@ -66,8 +66,8 @@ export function firstYearFinalGrades(student: GradebookStudent, items: Assessmen
       { label: "Reflexiones y perspectivas de futuro", score: grade("final-physical-reflection") },
     ],
     [{ label: "Test físicos de septiembre", score: grade("initial-assessment") }, { label: "Test físicos de diciembre", score: grade("final-physical-tests") }],
-    [{ label: `Media docente de sesiones (${work.sessions.graded + work.sessions.absences}/${work.sessions.total} valoradas; ausencias excluidas)`, score: work.sessions.graded + work.sessions.absences === work.sessions.total ? work.sessions.mean : null },
-      { label: `Reflexión diaria del plan (nota de seguimiento; ${work.sessions.reflections}/${work.sessions.total} entregadas)`, score: grade("session-follow-up") }],
+    [{ label: "Seguimiento del plan personal · 50 % (nota del profesor)", score: grade("session-follow-up") },
+      { label: `Media de sesiones del plan · 50 % (${work.sessions.graded}/${work.sessions.total} sesiones con nota; ${work.sessions.absences} ausencias excluidas)`, score: work.sessions.mean }],
   ];
   return firstYearFinalItems.map((block, index) => {
     const item = own.find(item => item.item_key === block.key);
